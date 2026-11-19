@@ -4,6 +4,7 @@ export VISUAL=nvim
 
 if [[ -x /opt/homebrew/bin/brew ]]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
+  fpath=("${(@)fpath:/${HOMEBREW_CELLAR}\/zsh\/*\/share\/zsh\/functions/${HOMEBREW_PREFIX}/share/zsh/functions}")
 fi
 
 if [[ "${TERM_PROGRAM:-}" == "Apple_Terminal" ]] && [[ "${TERM:-}" == "xterm-color" ]]; then
