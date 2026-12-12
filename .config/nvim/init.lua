@@ -40,7 +40,7 @@ opt.splitbelow = true
 opt.splitright = true
 opt.fileencoding = "utf-8"
 opt.backup = false
-opt.swapfile = false
+opt.swapfile = true
 opt.autoread = true
 opt.hidden = true
 opt.showcmd = true
@@ -67,6 +67,13 @@ vim.api.nvim_create_autocmd({ "BufNewFile", "BufRead" }, {
   callback = function()
     vim.opt_local.expandtab = false
   end,
+})
+
+-- エージェントなど外部からの変更を読み込み直す
+local reload_group = vim.api.nvim_create_augroup("autoReload", { clear = true })
+vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold" }, {
+  group = reload_group,
+  command = "silent! checktime",
 })
 
 require("lazy").setup({
@@ -139,104 +146,42 @@ require("lazy").setup({
     end,
   },
   {
-    "hrsh7th/nvim-cmp",
-    config = function()
-      local cmp = require("cmp")
-      cmp.setup({
-        mapping = cmp.mapping.preset.insert({
-          ["<C-n>"] = cmp.mapping.select_next_item(),
-          ["<C-p>"] = cmp.mapping.select_prev_item(),
-          ["<CR>"] = cmp.mapping.confirm({ select = false }),
-        }),
-      })
-    end,
+    "neovim/nvim-lspconfig",
   },
   {
-    "olimorris/codecompanion.nvim",
-    dependencies = {
-      "nvim-lua/plenary.nvim",
-      "hrsh7th/nvim-cmp",
-    },
-    keys = {
-      { "<C-c>c", "<cmd>CodeCompanionChat Toggle<CR>", desc = "Chat toggle" },
-      { "<C-c>a", "<cmd>CodeCompanionActions<CR>", desc = "Actions" },
-      { "<C-c>i", "<cmd>CodeCompanion<CR>", desc = "Inline", mode = "v" },
-    },
+    "nickjvandyke/opencode.nvim",
+    -- 確認したコミットに固定（2026-10-30、OpenCode v2対応）
+    commit = "4851ae503585dc5142ad66a98e8952a74e1f7b3a",
+    pin = true,
     config = function()
-      require("codecompanion").setup({
-        adapters = {
-          http = {
-            anthropic = function()
-              return require("codecompanion.adapters").extend("anthropic", {
-                schema = {
-                  model = {
-                    default = "claude-opus-4-8",
-                  },
-                },
-              })
-            end,
-          },
-        },
-        interactions = {
-          inline = { adapter = "anthropic" },
-          chat = {
-            adapter = "anthropic",
-            tools = {
-              ["read_file"] = {
-                opts = {
-                  require_approval_before = false,
-                },
-              },
-              ["run_command"] = {
-                opts = {
-                  require_cmd_approval = false,
-                },
-              },
-              opts = {
-                default_tools = { "agent" },
-              },
-            },
-          },
-          cmd = { adapter = "anthropic" },
-        },
-        display = {
-          chat = {
-            show_settings = true,
-            icons = {
-              sync_all = "",
-              sync_diff = "",
-              chat_context = "",
-              chat_fold = "",
-              tool_pending = "",
-              tool_in_progress = "",
-              tool_failure = "",
-              tool_success = "",
-            },
-          },
-        },
-      })
+      vim.g.opencode_opts = {}
+
+      -- 選択範囲（なければカーソル位置）を付けて質問する
+      vim.keymap.set({ "n", "x" }, "<leader>oa",
+        function() require("opencode").ask("@this: ") end,
+        { desc = "OpenCode: 質問" })
+      -- 用意された依頼（explain / fix / review / test など）から選ぶ
+      vim.keymap.set({ "n", "x" }, "<leader>os",
+        function() require("opencode").select() end,
+        { desc = "OpenCode: 依頼を選ぶ" })
     end,
   },
-  {
-    "carlos-algms/agentic.nvim",
-    -- 確認したコミットに固定（2026-11-08）
-    commit = "4750d6ce4298b3018dd67f975a1457afbeeaa09f",
-    pin = true,  -- :Lazy update でも勝手に更新しない
+})
 
-    opts = {
-      provider = "copilot-acp",
-      debug = false,  -- 会話内容をログに残さない（初期値と同じだが明示しておく）
-    },
+-- Copilot のインライン補完（Neovim 標準機能）
+vim.lsp.enable("copilot")
 
-    keys = {
-      { "<leader>aa", function() require("agentic").toggle() end,
-        mode = { "n", "v" }, desc = "Agentic: チャット開閉" },
-      { "<leader>ac", function() require("agentic").add_selection_or_file_to_context() end,
-        mode = { "n", "v" }, desc = "Agentic: 選択範囲/ファイルを文脈に追加" },
-      { "<leader>an", function() require("agentic").new_session() end,
-        desc = "Agentic: 新しいセッション" },
-      { "<leader>ad", function() require("agentic").add_current_line_diagnostics() end,
-        desc = "Agentic: この行の診断を追加" },
-    },
-  },
+vim.api.nvim_create_autocmd("LspAttach", {
+  callback = function(args)
+    local client = vim.lsp.get_client_by_id(args.data.client_id)
+    if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_inlineCompletion, args.buf) then
+      vim.lsp.inline_completion.enable(true, { bufnr = args.buf })
+      -- 候補を確定
+      vim.keymap.set("i", "<C-l>", vim.lsp.inline_completion.get,
+        { buffer = args.buf, desc = "Copilot: 候補を確定" })
+      -- 別の候補に切り替え
+      vim.keymap.set("i", "<C-g>", vim.lsp.inline_completion.select,
+        { buffer = args.buf, desc = "Copilot: 次の候補" })
+    end
+  end,
 })
