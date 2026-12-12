@@ -8,7 +8,9 @@ macOS (Apple Silicon) 向けの zsh / Neovim / tmux 初期設定です。
 ./bootstrap
 ```
 
-`bootstrap` は Homebrew の導入、必要パッケージのインストールと更新、ホームディレクトリへのシンボリックリンク作成、Neovim のプラグイン同期まで行います。`git` と `zsh` は Homebrew 版を使う前提で、ログインシェルも Homebrew 版 `zsh` に切り替えます。Git 設定は `~/.config/git/config` にテンプレートをコピーし、`~/.gitconfig` は触りません。既存の同名ファイルやディレクトリがある場合は置き換えず、エラーで終了します。確認だけしたい場合は `./bootstrap --dry-run` を使えます。
+`bootstrap` は Homebrew の導入、必要パッケージのインストールと更新、シンボリックリンクの作成、`lazy-lock.json` に基づく Neovim プラグインの復元まで行います。ログインシェルは Homebrew 版 `zsh` に切り替えます。作成済みの管理リンクは再利用し、管理外のファイルやディレクトリと衝突した場合は上書きせずに停止します。変更せずに実行内容を確認するには `./bootstrap --dry-run` を使います。
+
+Git の設定ファイルがなければテンプレートをコピーします。既存の Git 設定と `~/.gitconfig` は変更しません。コミット用の名前とメールアドレスが未設定なら、`git config --global user.name "Your Name"` と `git config --global user.email "you@example.com"` で設定してください。Copilot チャットを使うには、インストールされた `copilot` CLI で GitHub にサインインしてください。
 
 ## Uninstall
 
@@ -16,9 +18,11 @@ macOS (Apple Silicon) 向けの zsh / Neovim / tmux 初期設定です。
 ./uninstall
 ```
 
-`uninstall` は bootstrap で管理しているシンボリックリンクを外し、`git` / `neovim` / `tmux` / `zsh` を Homebrew からまとめて削除します。`~/.config/git/config` にコピーした Git 設定は削除しません。Homebrew 自体も消す場合は `./uninstall --remove-homebrew` を使います。確認だけしたい場合は `./uninstall --dry-run` を使えます。
+`uninstall` はログインシェルが Homebrew 版 `zsh` なら `/bin/zsh` に戻し、管理リンクを外します。その後、`git` / `neovim` / `tmux` / `zsh` / `tree-sitter-cli` / `copilot-cli` を、導入元を問わず Homebrew から削除します。Git 設定と Neovim のデータ・状態・キャッシュは残します。Neovim のデータも消す場合は `--remove-neovim-data`、Homebrew 自体も消す場合は `--remove-homebrew` を指定します。変更せずに確認するには `--dry-run` を使います。
 
 ## Layout
+
+設定ディレクトリは既定で `~/.config` です。`XDG_CONFIG_HOME` を設定している場合は、以下の `~/.config` の代わりにその値を使います。
 
 - `~/.zshrc` は薄いエントリポイントで、実体は `~/.config/zsh/.zshrc`
 - Neovim は `~/.config/nvim/init.lua`

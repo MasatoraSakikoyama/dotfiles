@@ -217,4 +217,26 @@ require("lazy").setup({
       })
     end,
   },
+  {
+    "carlos-algms/agentic.nvim",
+    -- 確認したコミットに固定（2026-11-08）
+    commit = "4750d6ce4298b3018dd67f975a1457afbeeaa09f",
+    pin = true,  -- :Lazy update でも勝手に更新しない
+
+    opts = {
+      provider = "copilot-acp",
+      debug = false,  -- 会話内容をログに残さない（初期値と同じだが明示しておく）
+    },
+
+    keys = {
+      { "<leader>aa", function() require("agentic").toggle() end,
+        mode = { "n", "v" }, desc = "Agentic: チャット開閉" },
+      { "<leader>ac", function() require("agentic").add_selection_or_file_to_context() end,
+        mode = { "n", "v" }, desc = "Agentic: 選択範囲/ファイルを文脈に追加" },
+      { "<leader>an", function() require("agentic").new_session() end,
+        desc = "Agentic: 新しいセッション" },
+      { "<leader>ad", function() require("agentic").add_current_line_diagnostics() end,
+        desc = "Agentic: この行の診断を追加" },
+    },
+  },
 })

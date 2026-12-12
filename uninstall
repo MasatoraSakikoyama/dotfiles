@@ -3,17 +3,20 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 brew_bin="/opt/homebrew/bin/brew"
 remove_homebrew=0
+remove_nvim_data=0
 dry_run=0
 
 usage() {
   cat <<'EOF'
-Usage: ./uninstall [--remove-homebrew] [--dry-run]
+Usage: ./uninstall [--remove-homebrew] [--remove-neovim-data] [--dry-run]
 
-  --remove-homebrew  Remove Homebrew itself after uninstalling managed packages
-  --dry-run          Print the actions without changing the system
-  --help             Show this help
+  --remove-homebrew     Remove Homebrew itself after uninstalling managed packages
+  --remove-neovim-data  Remove Neovim data, state, and cache directories
+  --dry-run            Print the actions without changing the system
+  --help               Show this help
 EOF
 }
 
@@ -52,25 +55,27 @@ remove_if_exists() {
 }
 
 current_login_shell() {
-  dscl . -read "/Users/$USER" UserShell | awk '{print $2}'
-}
-
-setup_brew_shellenv() {
-  if [[ -x "$brew_bin" ]]; then
-    eval "$("$brew_bin" shellenv)"
-  fi
+  dscl . -read "/Users/$(id -un)" UserShell | awk '{print $2}'
 }
 
 uninstall_package() {
   local package_name="$1"
+  shift
 
   if ! [[ -x "$brew_bin" ]]; then
     echo "Skipping package removal for $package_name because Homebrew is not installed"
     return
   fi
 
-  if "$brew_bin" list "$package_name" >/dev/null 2>&1; then
-    run_cmd "$brew_bin" uninstall "$package_name"
+  if (( dry_run )); then
+    printf '[dry-run] %s uninstall' "$brew_bin"
+    printf ' %q' "$@" "$package_name"
+    printf ' (if installed)\n'
+    return
+  fi
+
+  if "$brew_bin" list "$@" "$package_name" >/dev/null 2>&1; then
+    run_cmd "$brew_bin" uninstall "$@" "$package_name"
     return
   fi
 
@@ -78,15 +83,10 @@ uninstall_package() {
 }
 
 switch_shell_back_if_needed() {
-  local brew_zsh_bin="/opt/homebrew/bin/zsh"
   local login_shell
 
-  if ! [[ -x "$brew_zsh_bin" ]]; then
-    return
-  fi
-
   login_shell="$(current_login_shell)"
-  if [[ "$login_shell" == "$brew_zsh_bin" ]]; then
+  if [[ "$login_shell" == /opt/homebrew/opt/zsh/bin/zsh || "$login_shell" == /opt/homebrew/bin/zsh ]]; then
     run_cmd chsh -s /bin/zsh
   fi
 }
@@ -116,6 +116,9 @@ while [[ $# -gt 0 ]]; do
     --remove-homebrew)
       remove_homebrew=1
       ;;
+    --remove-neovim-data)
+      remove_nvim_data=1
+      ;;
     --dry-run)
       dry_run=1
       ;;
@@ -142,19 +145,21 @@ if [[ "$(uname -m)" != "arm64" ]]; then
   exit 1
 fi
 
-setup_brew_shellenv
 switch_shell_back_if_needed
 
 unlink_managed_path "$repo_root/.zshrc" "$HOME/.zshrc"
-unlink_managed_path "$repo_root/.config/nvim" "$HOME/.config/nvim"
-unlink_managed_path "$repo_root/.config/tmux" "$HOME/.config/tmux"
-unlink_managed_path "$repo_root/.config/zsh" "$HOME/.config/zsh"
+unlink_managed_path "$repo_root/.config/nvim" "$config_home/nvim"
+unlink_managed_path "$repo_root/.config/tmux" "$config_home/tmux"
+unlink_managed_path "$repo_root/.config/zsh" "$config_home/zsh"
 
-remove_neovim_data
+if (( remove_nvim_data )); then
+  remove_neovim_data
+fi
 
 for package_name in git neovim tmux zsh tree-sitter-cli; do
   uninstall_package "$package_name"
 done
+uninstall_package copilot-cli --cask
 
 if (( remove_homebrew )); then
   remove_homebrew_installation
